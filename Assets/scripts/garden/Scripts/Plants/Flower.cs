@@ -16,6 +16,8 @@ public class Flower : MonoBehaviour, IPointerClickHandler
     [Header("Настройки сохранения")]
     [Tooltip("Уникальный идентификатор цветка. Если оставить пустым, будет сгенерирован автоматически.")]
     [SerializeField] private string flowerId;
+    private string _seedId = string.Empty;
+    private SeedItem _seed;
 
     public GrowthConditions Conditions => _conditions;
     public System.Action<int> OnSunCollected;
@@ -169,6 +171,7 @@ public class Flower : MonoBehaviour, IPointerClickHandler
             {
                 Debug.Log("🌸 Цветок полностью вырос! Активирована генерация солнца.");
                 UpdateMaturityPresentation();
+                NotifyCollectionAboutGrowth();
             }
 
             _careEventCount = 0;
@@ -454,6 +457,28 @@ public class Flower : MonoBehaviour, IPointerClickHandler
     {
         if (!string.IsNullOrEmpty(id)) flowerId = id;
     }
+
+    /// <summary>Идентификатор семени, из которого выращен цветок. Нужен коллекциям.</summary>
+    public string SeedId => _seedId;
+
+    /// <summary>Ассет семени, из которого выращен цветок.</summary>
+    public SeedItem Seed => _seed;
+
+    /// <summary>Привязывает цветок к семени при посадке.</summary>
+    public void AssignSeed(SeedItem seed)
+    {
+        _seed = seed;
+        _seedId = seed != null ? seed.Id : string.Empty;
+        if (seed != null && seed.flowerPrefab != null)
+            _prefabName = seed.flowerPrefab.name;
+    }
+
+    /// <summary>Восстанавливает идентификатор семени из сохранения.</summary>
+    public void AssignSeedId(string seedId)
+    {
+        _seedId = seedId ?? string.Empty;
+    }
+
     public string PrefabName { get => _prefabName; set => _prefabName = value; }
     public string SpriteName
     {
@@ -487,6 +512,12 @@ public class Flower : MonoBehaviour, IPointerClickHandler
         }
     }
 
+    private void NotifyCollectionAboutGrowth()
+    {
+        // if (CollectionManager.Instance != null)
+        //     CollectionManager.Instance.RegisterGrownFlower(this);
+    }
+
     /// <summary>
     /// Применяет к цветку данные из сохранения.
     /// Вызывается GameSaveManager при загрузке игры.
@@ -496,6 +527,7 @@ public class Flower : MonoBehaviour, IPointerClickHandler
         if (data == null) return;
 
         _prefabName = data.prefabName;
+        _seedId = data.seedId ?? string.Empty;
         _currentStageIndex = data.currentStageIndex;
         _timeSinceLastWatering = data.timeSinceLastWatering;
         _timeSinceLastSunGeneration = data.timeSinceLastSunGeneration;

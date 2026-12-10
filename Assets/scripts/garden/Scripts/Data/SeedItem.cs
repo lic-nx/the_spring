@@ -11,6 +11,9 @@ public class SeedItem : ScriptableObject
     public Sprite seedSprite;
     public int price = 10;
 
+    /// <summary>Стабильный ключ семени. Используется в сохранениях и коллекциях.</summary>
+    public string Id => string.IsNullOrWhiteSpace(name) ? ((UnityEngine.Object)this).name : name.Trim();
+
     // Этот метод вызывается редактором Unity при изменении полей в Inspector
     private void OnValidate()
     {

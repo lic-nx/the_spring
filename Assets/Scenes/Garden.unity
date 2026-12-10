@@ -565,6 +565,10 @@ MonoBehaviour:
   ShopPanel: {fileID: 737366007}
   SeedPanel: {fileID: 547093333}
   PotPanel: {fileID: 975982082}
+  SeedButtonImage: {fileID: 990339806}
+  PotButtonImage: {fileID: 1790338706}
+  DefaultTabSprite: {fileID: 21300000, guid: c010bc119b456be40b78fd901cdb29c9, type: 3}
+  SelectedTabSprite: {fileID: 21300000, guid: ca5d302cf3cb5774cbfe6c4cf6439496, type: 3}
   show: 1
 --- !u!1 &146643448
 GameObject:
@@ -2025,7 +2029,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 0
+  m_IsActive: 1
 --- !u!224 &737366008
 RectTransform:
   m_ObjectHideFlags: 0
@@ -5763,7 +5767,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 20.235596}
-  m_SizeDelta: {x: 0, y: -362.8348}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &1871279188
 MonoBehaviour:

@@ -187,6 +187,7 @@ public class SeedDragManager : MonoBehaviour
         }
         
         flowerComp.Initialize(selectedCondition);
+        flowerComp.AssignSeed(_currentSeed);
         flowerComp.PrefabName = _currentSeed.flowerPrefab.name;
         
         // Сажаем в горшок

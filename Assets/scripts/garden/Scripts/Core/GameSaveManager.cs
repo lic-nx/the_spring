@@ -174,6 +174,7 @@ public class GameSaveManager : MonoBehaviour
                 SavePot(pot);
 
             SaveInventory();
+            SaveCollectionState();
         }
         finally
         {
@@ -186,6 +187,7 @@ public class GameSaveManager : MonoBehaviour
     /// <summary>Единая точка коммита для валюты и других Garden-систем.</summary>
     public void CommitExternalChange()
     {
+        if (IsLoading) return;
         CommitProgress();
     }
 
@@ -279,6 +281,7 @@ public class GameSaveManager : MonoBehaviour
         var data = new FlowerSaveData
         {
             flowerId = flower.FlowerId,
+            seedId = flower.SeedId,
             prefabName = flower.PrefabName,
             spriteName = flower.SpriteName,
             currentStageIndex = flower.CurrentStageIndex,
@@ -352,6 +355,16 @@ public class GameSaveManager : MonoBehaviour
         CommitProgress();
     }
 
+    /// <summary>Сохраняет собранные цветы и коллекции, за которые выдана награда.</summary>
+    public void SaveCollectionState()
+    {
+        if (IsLoading || YG2.saves == null) return;
+       // if (// CollectionManager.Instance == null) return;
+
+        // YG2.saves.collectionData = // CollectionManager.Instance.GetSaveData();
+        // CommitProgress();
+    }
+
     /// <summary>Восстанавливает содержимое инвентаря из сохранения.</summary>
     private void LoadInventoryFromSave()
     {
@@ -382,7 +395,7 @@ public class GameSaveManager : MonoBehaviour
             foreach (var seed in Shop.Instance.availableSeedsForSale)
             {
                 if (seed == null) continue;
-                if (((UnityEngine.Object)seed).name == seedId || seed.name == seedId)
+                if (((UnityEngine.Object)seed).name == seedId || seed.name == seedId || seed.Id == seedId)
                     return seed;
             }
         }
@@ -404,8 +417,11 @@ public class GameSaveManager : MonoBehaviour
         IsLoading = true;
         try
         {
+            // CollectionManager.Instance.ApplySave(YG2.saves.collectionData);
             LoadZonesFromSave();
             LoadFlowersFromSave(offlineSeconds);
+            // Старые сохранения могло не иметь отмеченных выращенных цветов.
+            // CollectionManager.Instance.SyncWithGarden();
             LoadInventoryFromSave();
             Debug.Log("[GameSaveManager] Состояние сада загружено.");
         }
@@ -552,6 +568,12 @@ public class GameSaveManager : MonoBehaviour
         {
             flower.AssignFlowerId(data.flowerId);
         }
+
+        // Коллекция определяет цветок в момент посадки, поэтому identity нужна заранее.
+        SeedItem seed = ResolveSeedItem(data.seedId);
+        if (seed != null) flower.AssignSeed(seed);
+        else flower.AssignSeedId(data.seedId);
+        flower.PrefabName = data.prefabName;
 
         if (!pot.PlantFlower(flower))
         {

@@ -25,6 +25,7 @@ namespace YG
     public class FlowerSaveData
     {
         public string flowerId;
+        public string seedId;
         public string prefabName;
         public string spriteName;
         public int currentStageIndex;
@@ -54,6 +55,15 @@ namespace YG
         public int quantity;
     }
 
+    [System.Serializable]
+    public class CollectionSaveData
+    {
+        // Версия 2: плоские коллекции. Старые данные версии 1 не применяются.
+        public int version = 2;
+        public List<string> collectedEntryIds = new List<string>();
+        public List<string> claimedCollectionIds = new List<string>();
+    }
+
     public partial class SavesYG
     {
         public int UnlockedLevel = 1;
@@ -68,5 +78,6 @@ namespace YG
         public GardenSaveData gardenData;
 
         public List<InventorySlotData> inventory = new List<InventorySlotData>();
+        public CollectionSaveData collectionData = new CollectionSaveData();
     }
 }

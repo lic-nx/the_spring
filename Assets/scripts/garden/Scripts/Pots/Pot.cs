@@ -164,6 +164,11 @@ public class Pot : MonoBehaviour, IPointerClickHandler, IBeginDragHandler, IDrag
         {
             GameSaveManager.Instance.SaveFlower(flower);
         }
+
+        // Цветок может быть сразу взрослым (один спрайт роста) — он тоже должен попасть в коллекцию.
+        // if (flower.IsFullyGrown && CollectionManager.Instance != null)
+        //     CollectionManager.Instance.RegisterGrownFlower(flower);
+
         return true;
     }
 

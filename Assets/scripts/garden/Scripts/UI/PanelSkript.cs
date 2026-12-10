@@ -6,6 +6,7 @@ using UnityEngine.UI;
 public class PanelSkript : MonoBehaviour
 { 
     public GameObject ShopPanel;
+    public GameObject CollectionsPanel;
     public GameObject SeedPanel;
     public GameObject PotPanel;
 
@@ -25,8 +26,23 @@ public class PanelSkript : MonoBehaviour
     // }
 
     public void ShowHidePanel(){
-        ShopPanel.SetActive(show);
-        show = !show;
+        bool willShow = !ShopPanel.activeSelf;
+        ShopPanel.SetActive(willShow);
+        if (willShow && CollectionsPanel != null)
+            CollectionsPanel.SetActive(false);
+        show = !willShow;
+        
+    }
+
+    public void ShowHideCollectionsPanel(){
+        if (CollectionsPanel == null) return;
+        bool willShow = !CollectionsPanel.activeSelf;
+        CollectionsPanel.SetActive(willShow);
+        if (willShow && ShopPanel != null)
+        {
+            ShopPanel.SetActive(false);
+            show = true;
+        }
     }
 
     public void SeedButtonPressed()
