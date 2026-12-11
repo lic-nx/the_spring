@@ -41,25 +41,24 @@ public class CollectionView : MonoBehaviour
     [SerializeField, Min(1)] private int rewardAmount = 1;
 
     private readonly List<ColectionObject> _elements = new List<ColectionObject>();
-    private SeedItem _seed;
+    private readonly Dictionary<string, SeedItem> _seedLookup =
+        new Dictionary<string, SeedItem>(StringComparer.OrdinalIgnoreCase);
+    private bool _seedLookupBuilt;
     private bool _subscribed;
 
     /// <summary>Текущий SeedItem коллекции.</summary>
-    public SeedItem Seed => _seed;
+    public SeedItem Seed => seed;
 
     private void Awake()
     {
-        // SeedItem, назначенный в инспекторе.
-        _seed = seed;
         UpdateSeedNameField();
-        BindRewardButton();
     }
 
     private void OnEnable()
     {
         BindRewardButton();
         EnsureSubscribed();
-        if (_seed != null) Refresh();
+        if (seed != null) Refresh();
     }
 
     private void OnDisable()
@@ -82,7 +81,6 @@ public class CollectionView : MonoBehaviour
     public void SetSeed(SeedItem newSeed)
     {
         seed = newSeed;
-        _seed = newSeed;
         EnsureSubscribed();
         UpdateSeedNameField();
         Refresh();
@@ -103,21 +101,23 @@ public class CollectionView : MonoBehaviour
     public void GrantReward()
     {
         FlowerCollectionManager collections = FlowerCollectionManager.Instance;
-        if (collections == null || _seed == null)
+        if (collections == null || seed == null)
         {
             Debug.LogWarning("[CollectionView] Коллекция не инициализирована — награда не выдана.", this);
             return;
         }
 
-        if (!collections.IsCollectionComplete(_seed))
+        // Порядок важен: если награда уже была получена, коллекция не считается
+        // собранной, поэтому проверку награды нужно делать до проверки полноты.
+        if (collections.IsCollectionClaimed(seed))
         {
-            Debug.LogWarning($"[CollectionView] Коллекция '{_seed.name}' ещё не собрана — награда не выдана.", this);
+            Debug.LogWarning($"[CollectionView] Награда за коллекцию '{seed.name}' уже получена.", this);
             return;
         }
 
-        if (collections.IsCollectionClaimed(_seed))
+        if (!collections.IsCollectionComplete(seed))
         {
-            Debug.LogWarning($"[CollectionView] Награда за коллекцию '{_seed.name}' уже получена.", this);
+            Debug.LogWarning($"[CollectionView] Коллекция '{seed.name}' ещё не собрана — награда не выдана.", this);
             return;
         }
 
@@ -136,7 +136,7 @@ public class CollectionView : MonoBehaviour
             return;
         }
 
-        if (!collections.ClaimCollection(_seed)) return;
+        if (!collections.ClaimCollection(seed)) return;
 
         int amount = Mathf.Max(1, rewardAmount);
         InventoryManager.Instance.AddItem(reward, amount);
@@ -157,7 +157,7 @@ public class CollectionView : MonoBehaviour
     /// <summary>Пишет название текущего семени в текстовое поле.</summary>
     private void UpdateSeedNameField()
     {
-        string seedName = _seed != null ? _seed.name : string.Empty;
+        string seedName = seed != null ? seed.name : string.Empty;
 
         if (seedNameInput != null) seedNameInput.text = seedName;
         if (seedNameText != null) seedNameText.text = seedName;
@@ -171,7 +171,7 @@ public class CollectionView : MonoBehaviour
             : (seedNameText != null ? seedNameText.text : null);
 
         if (!string.IsNullOrWhiteSpace(value)) return value.Trim();
-        return _seed != null ? _seed.name : string.Empty;
+        return seed != null ? seed.name : string.Empty;
     }
 
     /// <summary>Ищет SeedItem по названию: текущая коллекция, панель коллекций, магазин, все ассеты.</summary>
@@ -180,34 +180,65 @@ public class CollectionView : MonoBehaviour
         if (string.IsNullOrWhiteSpace(seedName)) return null;
 
         string value = seedName.Trim();
-        if (MatchesName(_seed, value)) return _seed;
+        if (MatchesName(seed, value)) return seed;
 
         CollectionsPanel panel = GetComponentInParent<CollectionsPanel>();
         if (panel != null && panel.Seeds != null)
         {
-            for (int i = 0; i < panel.Seeds.Count; i++)
+            IReadOnlyList<SeedItem> panelSeeds = panel.Seeds;
+            for (int i = 0; i < panelSeeds.Count; i++)
             {
-                if (MatchesName(panel.Seeds[i], value)) return panel.Seeds[i];
+                if (MatchesName(panelSeeds[i], value)) return panelSeeds[i];
             }
         }
 
-        if (Shop.Instance != null && Shop.Instance.availableSeedsForSale != null)
+        Shop shop = Shop.Instance;
+        if (shop != null && shop.availableSeedsForSale != null)
         {
-            List<SeedItem> shopSeeds = Shop.Instance.availableSeedsForSale;
+            List<SeedItem> shopSeeds = shop.availableSeedsForSale;
             for (int i = 0; i < shopSeeds.Count; i++)
             {
                 if (MatchesName(shopSeeds[i], value)) return shopSeeds[i];
             }
         }
 
-        // Отладочный поиск по всем загруженным ассетам SeedItem.
-        SeedItem[] all = Resources.FindObjectsOfTypeAll<SeedItem>();
-        for (int i = 0; i < all.Length; i++)
+        return FindSeedInAssets(value);
+    }
+
+    /// <summary>
+    /// Поиск по всем загруженным ассетам SeedItem. Индекс строится один раз,
+    /// чтобы не вызывать Resources.FindObjectsOfTypeAll при каждой награде.
+    /// </summary>
+    private SeedItem FindSeedInAssets(string value)
+    {
+        if (!_seedLookupBuilt)
         {
-            if (MatchesName(all[i], value)) return all[i];
+            _seedLookupBuilt = true;
+
+            SeedItem[] all = Resources.FindObjectsOfTypeAll<SeedItem>();
+            for (int i = 0; i < all.Length; i++)
+                IndexSeed(all[i]);
         }
 
-        return null;
+        return _seedLookup.TryGetValue(value, out SeedItem found) ? found : null;
+    }
+
+    private void IndexSeed(SeedItem item)
+    {
+        if (item == null) return;
+
+        AddLookupKey(item.name, item);
+        AddLookupKey(item.Id, item);
+        AddLookupKey(((UnityEngine.Object)item).name, item);
+    }
+
+    private void AddLookupKey(string key, SeedItem item)
+    {
+        if (string.IsNullOrWhiteSpace(key)) return;
+
+        string trimmed = key.Trim();
+        if (!_seedLookup.ContainsKey(trimmed))
+            _seedLookup.Add(trimmed, item);
     }
 
     private static bool MatchesName(SeedItem item, string value)
@@ -234,7 +265,7 @@ public class CollectionView : MonoBehaviour
             return;
         }
 
-        List<GrowthConditions> variants = _seed != null ? _seed.growthConditionsList : null;
+        List<GrowthConditions> variants = seed != null ? seed.growthConditionsList : null;
 
         int used = 0;
         if (variants != null)
@@ -256,38 +287,49 @@ public class CollectionView : MonoBehaviour
         }
 
         for (int i = used; i < _elements.Count; i++)
-            _elements[i].gameObject.SetActive(false);
+        {
+            ColectionObject element = _elements[i];
+            if (element != null)
+                element.gameObject.SetActive(false);
+        }
 
         UpdateRewardButton();
     }
 
     /// <summary>
-    /// Кнопка награды активна только когда срезан хотя бы один цветок
-    /// каждого варианта коллекции и награда ещё не получена.
+    /// Кнопка награды активна, когда коллекция собрана. Проверять «награда уже
+    /// получена» отдельно не нужно: после получения коллекция перестаёт быть
+    /// собранной (цветы расходуются), поэтому IsCollectionClaimed здесь всегда false.
     /// </summary>
     private void UpdateRewardButton()
     {
         if (rewardButton == null) return;
 
         FlowerCollectionManager collections = FlowerCollectionManager.Instance;
-        bool canClaim = collections != null
-            && _seed != null
-            && collections.IsCollectionComplete(_seed)
-            && !collections.IsCollectionClaimed(_seed);
-
-        rewardButton.interactable = canClaim;
+        rewardButton.interactable = collections != null
+            && seed != null
+            && collections.IsCollectionComplete(seed);
     }
 
     private ColectionObject GetElement(RectTransform container, int index)
     {
         while (_elements.Count <= index)
+            _elements.Add(CreateElement(container));
+
+        ColectionObject element = _elements[index];
+        if (element == null)
         {
-            ColectionObject element = Instantiate(elementPrefab, container);
-            element.transform.SetParent(container, false);
-            _elements.Add(element);
+            // Ячейка могла быть уничтожена — пересоздаём и кэшируем заново.
+            element = CreateElement(container);
+            _elements[index] = element;
         }
 
-        return _elements[index];
+        return element;
+    }
+
+    private ColectionObject CreateElement(RectTransform container)
+    {
+        return Instantiate(elementPrefab, container, false);
     }
 
     /// <summary>Последний спрайт роста варианта. Если его нет — иконка семени.</summary>
@@ -302,7 +344,7 @@ public class CollectionView : MonoBehaviour
             }
         }
 
-        return _seed != null ? _seed.seedSprite : null;
+        return seed != null ? seed.seedSprite : null;
     }
 
     /// <summary>
@@ -311,10 +353,10 @@ public class CollectionView : MonoBehaviour
     /// </summary>
     protected virtual int ResolveCount(GrowthConditions variant)
     {
-        if (_seed == null) return 0;
+        if (seed == null) return 0;
 
         FlowerCollectionManager collections = FlowerCollectionManager.Instance;
-        return collections != null ? collections.GetCollectedCount(_seed, variant) : 0;
+        return collections != null ? collections.GetCollectedCount(seed, variant) : 0;
     }
 
     private RectTransform ResolveContent()
@@ -345,6 +387,6 @@ public class CollectionView : MonoBehaviour
 
     private void OnCollectionChanged()
     {
-        if (_seed != null) Refresh();
+        if (seed != null) Refresh();
     }
 }

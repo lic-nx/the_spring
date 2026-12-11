@@ -66,7 +66,7 @@ public sealed class FlowerCollectionManager : MonoBehaviour
     {
         if (_instance != null || _applicationQuitting) return;
 
-        FlowerCollectionManager existing = FindObjectOfType<FlowerCollectionManager>();
+        FlowerCollectionManager existing = FindAnyObjectByType<FlowerCollectionManager>();
         if (existing != null)
         {
             _instance = existing;
@@ -103,10 +103,10 @@ public sealed class FlowerCollectionManager : MonoBehaviour
         string entryId = BuildEntryId(seedId, variant);
         if (string.IsNullOrEmpty(entryId)) return false;
 
-        _counts.TryGetValue(entryId, out int current);
-        _counts[entryId] = current + 1;
+        int collected = _counts.TryGetValue(entryId, out int current) ? current + 1 : 1;
+        _counts[entryId] = collected;
 
-        Debug.Log($"[FlowerCollectionManager] В коллекцию добавлен цветок '{entryId}'. Всего: {_counts[entryId]}.");
+        Debug.Log($"[FlowerCollectionManager] В коллекцию добавлен цветок '{entryId}'. Всего: {collected}.");
 
         OnCollectionChanged?.Invoke();
         SaveState();
@@ -161,7 +161,11 @@ public sealed class FlowerCollectionManager : MonoBehaviour
     public bool IsCollectionClaimed(SeedItem seed)
     {
         if (seed == null) return false;
-        return _claimedCollections.Contains(seed.Id) && !IsCollectionComplete(seed);
+
+        string id = BuildEntryId(seed, null);
+        return !string.IsNullOrEmpty(id)
+            && _claimedCollections.Contains(id)
+            && !IsCollectionComplete(seed);
     }
 
     /// <summary>
@@ -173,10 +177,14 @@ public sealed class FlowerCollectionManager : MonoBehaviour
     {
         if (!IsCollectionComplete(seed)) return false;
 
-        ConsumeCollectionFlowers(seed);
-        _claimedCollections.Add(seed.Id);
+        // Нормализуем идентификатор так же, как в IsCollectionClaimed и в сохранении.
+        string collectionId = BuildEntryId(seed, null);
+        if (string.IsNullOrEmpty(collectionId)) return false;
 
-        Debug.Log($"[FlowerCollectionManager] Награда за коллекцию '{seed.Id}' получена. Цветы коллекции расходованы.");
+        ConsumeCollectionFlowers(seed);
+        _claimedCollections.Add(collectionId);
+
+        Debug.Log($"[FlowerCollectionManager] Награда за коллекцию '{collectionId}' получена. Цветы коллекции расходованы.");
 
         OnCollectionChanged?.Invoke();
         SaveState();
@@ -248,9 +256,9 @@ public sealed class FlowerCollectionManager : MonoBehaviour
         CollectionSaveData data = new CollectionSaveData
         {
             version = 3,
-            collectedEntryIds = new List<string>(),
+            collectedEntryIds = new List<string>(_counts.Count),
             claimedCollectionIds = new List<string>(_claimedCollections),
-            collectedFlowers = new List<CollectedFlowerSaveData>()
+            collectedFlowers = new List<CollectedFlowerSaveData>(_counts.Count)
         };
 
         foreach (KeyValuePair<string, int> pair in _counts)
@@ -289,8 +297,9 @@ public sealed class FlowerCollectionManager : MonoBehaviour
                     if (entry == null || string.IsNullOrWhiteSpace(entry.entryId) || entry.count <= 0) continue;
 
                     string entryId = entry.entryId.Trim();
-                    _counts.TryGetValue(entryId, out int current);
-                    _counts[entryId] = current + entry.count;
+                    _counts[entryId] = _counts.TryGetValue(entryId, out int current)
+                        ? current + entry.count
+                        : entry.count;
                 }
             }
 

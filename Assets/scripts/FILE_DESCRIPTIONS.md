@@ -250,6 +250,23 @@ Interface/implementation for card drop areas.
 Displays and updates money/currency count in UI.
 
 
+## Garden Collection Scripts (`garden/Scripts/Collections/`)
+
+The collection system tracks flowers that were grown **and cut**, shows them in a UI panel, and grants rewards for complete collections.
+
+### garden/Scripts/Collections/ColectionObject.cs
+Base collection cell. Puts the given flower sprite into a child `Image` and the count into a child `TMP_Text`. Caches resolved references, validates the count format once (instead of catching exceptions on every update), and skips UI updates when the incoming sprite/count did not change.
+
+### garden/Scripts/Collections/CollectionView.cs
+Displays one `SeedItem` collection: creates/reuses `ColectionObject` cells for each entry in `seed.growthConditionsList`, shows how many flowers of each variant were cut, and refreshes on `FlowerCollectionManager.OnCollectionChanged`. Also handles the reward button: grants a seed by name when the collection is complete. Includes a lazily built name→`SeedItem` index so the expensive all-assets search runs only once.
+
+### garden/Scripts/Collections/CollectionsPanel.cs
+Collections panel. Dynamically creates/reuses `CollectionView` instances for the supplied seed list inside `Content`, supports unique-seed filtering, hides unused views, and can rebuild, clear, or destroy them. Keeps an explicit "seeds initialized" flag so `SetSeeds()` (including an empty list) is not overwritten by inspector values.
+
+### garden/Scripts/Collections/FlowerCollectionManager.cs
+Singleton that tracks collected (cut) flowers and claimed rewards. Entry keys are `SeedItem.Id`, or `SeedItem.Id + "::" + GrowthConditions.name` for variants. Raises `OnCollectionChanged` for UI, consumes one flower of each variant when a reward is claimed, and saves/loads `CollectionSaveData` (version 3) through `GameSaveManager`. Uses normalized ids for claimed collections and `FindAnyObjectByType` for lookup.
+
+
 ## Other Files
 
 - **SceneList.txt**: Contains list of scene names/paths for the game.

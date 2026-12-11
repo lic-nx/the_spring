@@ -40,6 +40,8 @@ public class CollectionsPanel : MonoBehaviour
 
     private readonly List<CollectionView> _views = new List<CollectionView>();
     private readonly List<SeedItem> _seeds = new List<SeedItem>();
+    private readonly HashSet<SeedItem> _seenSeeds = new HashSet<SeedItem>();
+    private bool _seedsInitialized;
     private bool _built;
 
     /// <summary>Текущий список семян панели.</summary>
@@ -68,11 +70,10 @@ public class CollectionsPanel : MonoBehaviour
         _seeds.Clear();
 
         if (newSeeds != null)
-        {
-            foreach (SeedItem seed in newSeeds)
-                _seeds.Add(seed);
-        }
+            _seeds.AddRange(newSeeds);
 
+        // Список задан явно — инспектор больше не должен его перезаписывать.
+        _seedsInitialized = true;
         Rebuild();
     }
 
@@ -101,11 +102,16 @@ public class CollectionsPanel : MonoBehaviour
         }
 
         // Если список ещё не инициализирован из кода, берём значения из инспектора.
-        if (_seeds.Count == 0 && seeds != null && seeds.Count > 0)
+        if (!_seedsInitialized)
             SyncSeedsFromInspector();
 
         int used = 0;
-        HashSet<SeedItem> seen = uniqueSeedsOnly ? new HashSet<SeedItem>() : null;
+        HashSet<SeedItem> seen = null;
+        if (uniqueSeedsOnly)
+        {
+            _seenSeeds.Clear();
+            seen = _seenSeeds;
+        }
 
         for (int i = 0; i < _seeds.Count; i++)
         {
@@ -167,30 +173,31 @@ public class CollectionsPanel : MonoBehaviour
     {
         _seeds.Clear();
 
-        if (seeds == null) return;
+        if (seeds != null)
+            _seeds.AddRange(seeds);
 
-        for (int i = 0; i < seeds.Count; i++)
-            _seeds.Add(seeds[i]);
+        _seedsInitialized = true;
     }
 
     private CollectionView GetView(RectTransform container, int index)
     {
         while (_views.Count <= index)
-        {
-            CollectionView view = Instantiate(collectionPrefab, container);
-            view.transform.SetParent(container, false);
-            _views.Add(view);
-        }
+            _views.Add(CreateView(container));
 
         CollectionView existing = _views[index];
         if (existing == null)
         {
-            existing = Instantiate(collectionPrefab, container);
-            existing.transform.SetParent(container, false);
+            // Представление могло быть уничтожено — пересоздаём и кэшируем заново.
+            existing = CreateView(container);
             _views[index] = existing;
         }
 
         return existing;
+    }
+
+    private CollectionView CreateView(RectTransform container)
+    {
+        return Instantiate(collectionPrefab, container, false);
     }
 
     private static string GetSeedName(SeedItem seed, int index)

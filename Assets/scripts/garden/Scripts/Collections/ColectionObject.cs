@@ -35,6 +35,10 @@ public class ColectionObject : MonoBehaviour
     private GameObject _spriteSource;
     private GameObject _countSource;
     private GameObject _countRoot;
+    private bool _initialized;
+    private bool _hasData;
+    private bool _referencesDirty;
+    private bool _formatValid = true;
 
     /// <summary>Последняя переданная картинка.</summary>
     public Sprite CurrentSprite { get; private set; }
@@ -44,7 +48,7 @@ public class ColectionObject : MonoBehaviour
 
     private void Awake()
     {
-        ResolveReferences();
+        Initialize();
     }
 
     /// <summary>
@@ -53,16 +57,35 @@ public class ColectionObject : MonoBehaviour
     /// </summary>
     public void SetData(Sprite flowerImage, int inventoryCount)
     {
+        Initialize();
+        ResolveReferences();
+
+        int count = Mathf.Max(0, inventoryCount);
+
+        // Данные не изменились — не трогаем UI (лишние перестройки меша).
+        if (!_referencesDirty && _hasData && CurrentSprite == flowerImage && CurrentCount == count)
+            return;
+
+        _hasData = true;
+        _referencesDirty = false;
         CurrentSprite = flowerImage;
-        CurrentCount = Mathf.Max(0, inventoryCount);
+        CurrentCount = count;
 
         ApplySprite(flowerImage);
-        ApplyCount(CurrentCount);
+        ApplyCount(count);
     }
 
     /// <summary>Скрывает и картинку, и число.</summary>
     public void Clear()
     {
+        Initialize();
+        ResolveReferences();
+
+        if (!_referencesDirty && _hasData && CurrentSprite == null && CurrentCount == 0)
+            return;
+
+        _hasData = true;
+        _referencesDirty = false;
         CurrentSprite = null;
         CurrentCount = 0;
 
@@ -70,11 +93,22 @@ public class ColectionObject : MonoBehaviour
         ApplyCount(0);
     }
 
+    /// <summary>Однократная инициализация кэша ссылок и проверка формата числа.</summary>
+    private void Initialize()
+    {
+        if (_initialized) return;
+        _initialized = true;
+
+        ResolveReferences();
+        ValidateFormat();
+    }
+
     private void ResolveReferences()
     {
         if (flowerSprite != null && _spriteSource != flowerSprite)
         {
             _spriteSource = flowerSprite;
+            _referencesDirty = true;
 
             _spriteImage = flowerSprite.GetComponent<Image>();
             if (_spriteImage == null)
@@ -87,6 +121,7 @@ public class ColectionObject : MonoBehaviour
         if (flowerCount != null && _countSource != flowerCount)
         {
             _countSource = flowerCount;
+            _referencesDirty = true;
 
             _countLabel = flowerCount.GetComponent<TMP_Text>();
             if (_countLabel == null)
@@ -116,8 +151,6 @@ public class ColectionObject : MonoBehaviour
 
     private void ApplySprite(Sprite sprite)
     {
-        ResolveReferences();
-
         bool visible = sprite != null;
 
         if (_spriteImage != null)
@@ -131,8 +164,6 @@ public class ColectionObject : MonoBehaviour
 
     private void ApplyCount(int count)
     {
-        ResolveReferences();
-
         bool visible = count > 0;
 
         if (_countLabel != null)
@@ -145,18 +176,28 @@ public class ColectionObject : MonoBehaviour
         SetRootActive(_countRoot != null ? _countRoot : flowerCount, visible);
     }
 
-    private string FormatCount(int count)
+    /// <summary>Проверяет формат один раз, чтобы не ловить исключения при каждом обновлении.</summary>
+    private void ValidateFormat()
     {
-        if (string.IsNullOrEmpty(countFormat)) return count.ToString();
+        _formatValid = true;
+        if (string.IsNullOrEmpty(countFormat)) return;
 
         try
         {
-            return string.Format(countFormat, count);
+            string.Format(countFormat, 0);
         }
         catch (FormatException)
         {
-            return count.ToString();
+            _formatValid = false;
         }
+    }
+
+    private string FormatCount(int count)
+    {
+        if (!_formatValid || string.IsNullOrEmpty(countFormat))
+            return count.ToString();
+
+        return string.Format(countFormat, count);
     }
 
     private void SetRootActive(GameObject root, bool active)
