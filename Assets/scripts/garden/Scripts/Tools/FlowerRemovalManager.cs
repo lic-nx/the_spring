@@ -55,6 +55,14 @@ public class FlowerRemovalManager : MonoBehaviour
     {
         if (pendingPot != null)
         {
+            // Срезанный (то есть убранный лопаткой) взрослый цветок попадает
+            // в коллекцию. Недоросший цветок просто удаляется.
+            Flower flower = pendingPot.CurrentFlower;
+            if (flower != null && flower.IsFullyGrown)
+            {
+                FlowerCollectionManager.Instance.RegisterCollectedFlower(flower);
+            }
+
             pendingPot.RemoveFlower();
         }
         ClosePanel();

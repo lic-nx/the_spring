@@ -56,12 +56,21 @@ namespace YG
     }
 
     [System.Serializable]
+    public class CollectedFlowerSaveData
+    {
+        public string entryId;
+        public int count;
+    }
+
+    [System.Serializable]
     public class CollectionSaveData
     {
-        // Версия 2: плоские коллекции. Старые данные версии 1 не применяются.
-        public int version = 2;
+        // Версия 3: считаем срезанные цветы (entryId + count).
+        // Данные версий 1 и 2 не применяются — они не учитывали срезку.
+        public int version = 3;
         public List<string> collectedEntryIds = new List<string>();
         public List<string> claimedCollectionIds = new List<string>();
+        public List<CollectedFlowerSaveData> collectedFlowers = new List<CollectedFlowerSaveData>();
     }
 
     public partial class SavesYG

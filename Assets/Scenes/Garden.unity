@@ -1960,6 +1960,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::CollectionsPanel
   seeds:
   - {fileID: 11400000, guid: 6ef28f4ca733f4c4db7c8ffacaffab6d, type: 2}
+  - {fileID: 11400000, guid: 3cafe61c41176b443a2c99a8504566f6, type: 2}
+  - {fileID: 11400000, guid: 7e2daa1b97c2c89429433ba393a8ecc9, type: 2}
   collectionPrefab: {fileID: 3577342490910609077, guid: 328db25705c2b1c418da34917d67b5c4, type: 3}
   elementPrefab: {fileID: 3626504172129196284, guid: 3d10a0e5a4fbb2143b1b2579dd60b885, type: 3}
   content: {fileID: 42170379}

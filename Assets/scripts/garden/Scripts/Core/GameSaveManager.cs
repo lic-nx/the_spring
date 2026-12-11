@@ -359,10 +359,12 @@ public class GameSaveManager : MonoBehaviour
     public void SaveCollectionState()
     {
         if (IsLoading || YG2.saves == null) return;
-       // if (// CollectionManager.Instance == null) return;
 
-        // YG2.saves.collectionData = // CollectionManager.Instance.GetSaveData();
-        // CommitProgress();
+        FlowerCollectionManager collections = FlowerCollectionManager.ExistingInstance;
+        if (collections == null) return;
+
+        YG2.saves.collectionData = collections.GetSaveData();
+        CommitProgress();
     }
 
     /// <summary>Восстанавливает содержимое инвентаря из сохранения.</summary>
@@ -417,11 +419,9 @@ public class GameSaveManager : MonoBehaviour
         IsLoading = true;
         try
         {
-            // CollectionManager.Instance.ApplySave(YG2.saves.collectionData);
+            FlowerCollectionManager.Instance.ApplySave(YG2.saves.collectionData);
             LoadZonesFromSave();
             LoadFlowersFromSave(offlineSeconds);
-            // Старые сохранения могло не иметь отмеченных выращенных цветов.
-            // CollectionManager.Instance.SyncWithGarden();
             LoadInventoryFromSave();
             Debug.Log("[GameSaveManager] Состояние сада загружено.");
         }

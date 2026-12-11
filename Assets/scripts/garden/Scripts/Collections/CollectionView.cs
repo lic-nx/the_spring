@@ -69,12 +69,9 @@ public class CollectionView : MonoBehaviour
 
         if (!_subscribed) return;
 
-        InventoryManager inventory = InventoryManager.Instance;
-        if (inventory != null)
-        {
-            inventory.OnItemQuantityChanged -= OnItemQuantityChanged;
-            inventory.OnInventoryRefreshed -= OnInventoryRefreshed;
-        }
+        FlowerCollectionManager collections = FlowerCollectionManager.ExistingInstance;
+        if (collections != null)
+            collections.OnCollectionChanged -= OnCollectionChanged;
 
         _subscribed = false;
     }
@@ -105,6 +102,25 @@ public class CollectionView : MonoBehaviour
     /// </summary>
     public void GrantReward()
     {
+        FlowerCollectionManager collections = FlowerCollectionManager.Instance;
+        if (collections == null || _seed == null)
+        {
+            Debug.LogWarning("[CollectionView] Коллекция не инициализирована — награда не выдана.", this);
+            return;
+        }
+
+        if (!collections.IsCollectionComplete(_seed))
+        {
+            Debug.LogWarning($"[CollectionView] Коллекция '{_seed.name}' ещё не собрана — награда не выдана.", this);
+            return;
+        }
+
+        if (collections.IsCollectionClaimed(_seed))
+        {
+            Debug.LogWarning($"[CollectionView] Награда за коллекцию '{_seed.name}' уже получена.", this);
+            return;
+        }
+
         string seedName = ReadSeedName();
         SeedItem reward = ResolveSeedByName(seedName);
 
@@ -120,9 +136,13 @@ public class CollectionView : MonoBehaviour
             return;
         }
 
+        if (!collections.ClaimCollection(_seed)) return;
+
         int amount = Mathf.Max(1, rewardAmount);
         InventoryManager.Instance.AddItem(reward, amount);
         Debug.Log($"[CollectionView] Выдана награда: '{reward.name}' x{amount}.", this);
+
+        UpdateRewardButton();
     }
 
     private void BindRewardButton()
@@ -237,6 +257,25 @@ public class CollectionView : MonoBehaviour
 
         for (int i = used; i < _elements.Count; i++)
             _elements[i].gameObject.SetActive(false);
+
+        UpdateRewardButton();
+    }
+
+    /// <summary>
+    /// Кнопка награды активна только когда срезан хотя бы один цветок
+    /// каждого варианта коллекции и награда ещё не получена.
+    /// </summary>
+    private void UpdateRewardButton()
+    {
+        if (rewardButton == null) return;
+
+        FlowerCollectionManager collections = FlowerCollectionManager.Instance;
+        bool canClaim = collections != null
+            && _seed != null
+            && collections.IsCollectionComplete(_seed)
+            && !collections.IsCollectionClaimed(_seed);
+
+        rewardButton.interactable = canClaim;
     }
 
     private ColectionObject GetElement(RectTransform container, int index)
@@ -267,16 +306,15 @@ public class CollectionView : MonoBehaviour
     }
 
     /// <summary>
-    /// Количество для ячейки. Инвентарь считает количество по SeedItem,
-    /// поэтому все варианты одного семени получают одно и то же значение.
-    /// При необходимости переопределите метод в наследнике.
+    /// Количество для ячейки — сколько цветов этого варианта уже выращено
+    /// и срезано. Семена в инвентаре не учитываются.
     /// </summary>
     protected virtual int ResolveCount(GrowthConditions variant)
     {
         if (_seed == null) return 0;
 
-        InventoryManager inventory = InventoryManager.Instance;
-        return inventory != null ? inventory.GetQuantity(_seed) : 0;
+        FlowerCollectionManager collections = FlowerCollectionManager.Instance;
+        return collections != null ? collections.GetCollectedCount(_seed, variant) : 0;
     }
 
     private RectTransform ResolveContent()
@@ -298,21 +336,14 @@ public class CollectionView : MonoBehaviour
     {
         if (_subscribed) return;
 
-        InventoryManager inventory = InventoryManager.Instance;
-        if (inventory == null) return;
+        FlowerCollectionManager collections = FlowerCollectionManager.Instance;
+        if (collections == null) return;
 
-        inventory.OnItemQuantityChanged += OnItemQuantityChanged;
-        inventory.OnInventoryRefreshed += OnInventoryRefreshed;
+        collections.OnCollectionChanged += OnCollectionChanged;
         _subscribed = true;
     }
 
-    private void OnItemQuantityChanged(SeedItem changedSeed, int quantity)
-    {
-        if (_seed == null || changedSeed != _seed) return;
-        Refresh();
-    }
-
-    private void OnInventoryRefreshed()
+    private void OnCollectionChanged()
     {
         if (_seed != null) Refresh();
     }
